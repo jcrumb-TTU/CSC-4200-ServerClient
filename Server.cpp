@@ -44,38 +44,52 @@ void cleanup(void){
 }
 
 int init_server(){
+    //Initialize the server options
     int opt = 1;
     struct sockaddr_in address;
     int addrlen = sizeof(address);
 
+    //Creates the socket and returns an error if socket creation fails
     if((server_fd = socket(AF_INET, SOCK_STREAM, 0)) == 0){
         perror("socket failed");
         exit(EXIT_FAILURE);
     }
 
+    //Sets the socket options and returns an error 
+    //if the options are not set
     if(setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR | SO_REUSEPORT, &opt, sizeof(opt))){
         perror("setsockopt");
         exit(EXIT_FAILURE);
     }
 
+    //Sets the address family, accepted connections and port
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = INADDR_ANY;
     address.sin_port = htons(PORT);
 
+    //Binds the socket to the address and returns an error if
+    //if the bind fails
     if(bind(server_fd, (struct sockaddr *)&address, sizeof(address)) < 0){
         perror("bind failed");
         exit(EXIT_FAILURE);
     }
 
+    //Listens for connections and returns an error if the listen fails
     if(listen(server_fd, MAXCLIENTS) < 0){
-        perror("listen");
+        perror("listen failure");
         exit(EXIT_FAILURE);
     }
 
+    //Accepts the connection and returns an error if the accept fails
     if((new_socket = accept(server_fd, (struct sockaddr *)&address, (socklen_t*)&addrlen)) < 0){
-        perror("accept");
+        perror("accept failure");
         exit(EXIT_FAILURE);
     }
 
+    //Returns the new socket
     return new_socket;
+}
+
+void accept_client(){
+    
 }
