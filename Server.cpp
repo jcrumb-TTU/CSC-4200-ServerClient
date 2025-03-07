@@ -33,14 +33,20 @@ using namespace std;
 
 int server_fd, new_socket, valread;
 
-void handler(int sig){
-    (void) sig;
-    exit(EXIT_SUCCESS)
-}
+void handler(int sig);
 
-void cleanup(void){
-    shutdown(new_socket, SHUT_RDWR);
-    close(new_socket);
+void cleanup(void);
+
+int init_server();
+
+void accept_clients(int new_socket);
+
+int main(int argc, char const *argv[]){
+    //Initialize the server
+    int new_socket = init_server();
+    
+
+    return 0;
 }
 
 int init_server(){
@@ -90,38 +96,12 @@ int init_server(){
     return new_socket;
 }
 
-void accept_clients(int new_socket){
-    //Initialize the buffer
-    char buffer[MAXLINE] = {0};
-
-    //Read the message from the client
-    valread = read(new_socket, buffer, MAXLINE);
-    cout << buffer << endl;
-
-    //Send the message to the client
-    send(new_socket, buffer, strlen(buffer), 0);
-    cout << "Message sent" << endl;
-
+void handler(int sig){
+    (void) sig;
+    exit(EXIT_SUCCESS)
 }
 
-int main(int argc, char const *argv[]){
-    //Initialize the server
-    int new_socket = init_server();
-    //Initialize the signal handler
-    signal(SIGINT, handler);
-    //Initialize the cleanup function
-    atexit(cleanup);
-
-    //Initialize the buffer
-    char buffer[MAXLINE] = {0};
-
-    //Read the message from the client
-    valread = read(new_socket, buffer, MAXLINE);
-    cout << buffer << endl;
-
-    //Send the message to the client
-    send(new_socket, buffer, strlen(buffer), 0);
-    cout << "Message sent" << endl;
-
-    return 0;
+void cleanup(void){
+    shutdown(new_socket, SHUT_RDWR);
+    close(new_socket);
 }
