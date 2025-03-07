@@ -90,8 +90,18 @@ int init_server(){
     return new_socket;
 }
 
-void accept_client(){
-    
+void accept_clients(int new_socket){
+    //Initialize the buffer
+    char buffer[MAXLINE] = {0};
+
+    //Read the message from the client
+    valread = read(new_socket, buffer, MAXLINE);
+    cout << buffer << endl;
+
+    //Send the message to the client
+    send(new_socket, buffer, strlen(buffer), 0);
+    cout << "Message sent" << endl;
+
 }
 
 int main(int argc, char const *argv[]){
