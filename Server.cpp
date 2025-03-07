@@ -93,3 +93,25 @@ int init_server(){
 void accept_client(){
     
 }
+
+int main(int argc, char const *argv[]){
+    //Initialize the server
+    int new_socket = init_server();
+    //Initialize the signal handler
+    signal(SIGINT, handler);
+    //Initialize the cleanup function
+    atexit(cleanup);
+
+    //Initialize the buffer
+    char buffer[MAXLINE] = {0};
+
+    //Read the message from the client
+    valread = read(new_socket, buffer, MAXLINE);
+    cout << buffer << endl;
+
+    //Send the message to the client
+    send(new_socket, buffer, strlen(buffer), 0);
+    cout << "Message sent" << endl;
+
+    return 0;
+}
