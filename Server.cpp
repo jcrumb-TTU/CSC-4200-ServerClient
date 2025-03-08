@@ -55,6 +55,8 @@ int main(int argc, char const *argv[]){
     int port = atoi(argv[1]);
     
     int new_socket = init_server(port);
+
+    cout<<"new_socket: "<< new_socket <<endl;
     
     if(new_socket < 0){
         perror("Error initializing server");
@@ -67,16 +69,23 @@ int main(int argc, char const *argv[]){
 }
 
 int init_server(int port){
+    
+    cout<<"Initializing server"<<endl;
+    
     //Initialize the server options
     int opt = 1;
     struct sockaddr_in address;
     int addrlen = sizeof(address);
+
+    cout<<"Creating socket"<<endl;
 
     //Creates the socket and returns an error if socket creation fails
     if((server_fd = socket(AF_INET, SOCK_STREAM, 0)) == 0){
         perror("socket failed");
         exit(EXIT_FAILURE);
     }
+
+    cout<<"Setting socket options"<<endl;
 
     //Sets the socket options and returns an error 
     //if the options are not set
@@ -85,10 +94,14 @@ int init_server(int port){
         exit(EXIT_FAILURE);
     }
 
+    cout<<"Setting address family, accepted connections, and port"<<endl;
+
     //Sets the address family, accepted connections and port
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = INADDR_ANY;
     address.sin_port = htons(PORT);
+
+    cout<<"Binding socket to address"<<endl;
 
     //Binds the socket to the address and returns an error if
     //if the bind fails
@@ -96,6 +109,8 @@ int init_server(int port){
         perror("bind failed");
         exit(EXIT_FAILURE);
     }
+
+    cout<<"Listening for connections"<<endl;
 
     //Listens for connections and returns an error if the listen fails
     if(listen(server_fd, MAXCLIENTS) < 0){
