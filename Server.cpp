@@ -37,19 +37,36 @@ void handler(int sig);
 
 void cleanup(void);
 
-int init_server();
+int init_server(int port);
 
 void accept_clients(int new_socket);
 
 int main(int argc, char const *argv[]){
-    //Initialize the server
-    int new_socket = init_server();
+
+    cout<<"Program is running"<<endl;
     
+    if (argc < 2){
+        cout << "Usage: " << argv[0] << "<port>" << endl;
+        exit(EXIT_FAILURE);
+    }
+
+    cout<<"argc: "<< argc <<endl;
+    
+    int port = atoi(argv[1]);
+    
+    int new_socket = init_server(port);
+    
+    if(new_socket < 0){
+        perror("Error initializing server");
+        exit(EXIT_FAILURE);
+    }
+
+    cout<<"Server is running on port: "<< argv[1] << endl;
 
     return 0;
 }
 
-int init_server(){
+int init_server(int port){
     //Initialize the server options
     int opt = 1;
     struct sockaddr_in address;
@@ -98,7 +115,7 @@ int init_server(){
 
 void handler(int sig){
     (void) sig;
-    exit(EXIT_SUCCESS)
+    exit(EXIT_SUCCESS);
 }
 
 void cleanup(void){
