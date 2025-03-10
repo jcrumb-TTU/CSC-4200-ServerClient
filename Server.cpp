@@ -39,7 +39,7 @@ void cleanup(void);
 
 int init_server(int port);
 
-void accept_clients(int new_socket);
+int accept_clients(int new_socket, vector<int> active_clients);
 
 int main(int argc, char const *argv[]){
 
@@ -64,6 +64,17 @@ int main(int argc, char const *argv[]){
     }
 
     cout<<"Server is running on port: "<< argv[1] << endl;
+
+    vector<int> active_clients;
+
+    while (true){
+        int client_socket = accept_clients(new_socket, active_clients);
+        if (client_socket > 0) {
+            active_clients.push_back(client_socket);
+            thread clientThread(handle_client, client_socket);  // Create a new thread for the client
+            clientThread.detach();  // Allow independent execution
+        }
+    }
 
     return 0;
 }
