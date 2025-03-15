@@ -27,124 +27,193 @@
 
 using namespace std;
 
-#define PORT 8080
-#define MAXLINE 1024
 #define MAXCLIENTS 5
+#define BUFFER_SIZE 1024
 
-int server_fd, new_socket, valread;
+int server_fd;
+bool server_running = true;
+mutex client_mutex;
 
-void handler(int sig);
-
-void cleanup(void);
-
+// Function prototypes
+void shutdown_listener();
+void cleanup();
 int init_server(int port);
+int accept_clients(int server_fd);
+void handle_client(int client_socket);
+vector<unsigned char> encrypt_message(const string &message, const unsigned char *key, const unsigned char *iv);
+string decrypt_message(const vector<unsigned char> &encrypted_data, const unsigned char *key, const unsigned char *iv);
 
-int accept_clients(int new_socket, vector<int> active_clients);
+// **MAIN FUNCTION**
+int main(int argc, char *argv[]) {
+    cout << "Starting server..." << endl;
 
-int main(int argc, char const *argv[]){
-
-    cout<<"Program is running"<<endl;
-    
-    if (argc < 2){
-        cout << "Usage: " << argv[0] << "<port>" << endl;
-        exit(EXIT_FAILURE);
+    if (argc < 2) {
+        cerr << "Usage: " << argv[0] << " <port>" << endl;
+        return EXIT_FAILURE;
     }
 
-    cout<<"argc: "<< argc <<endl;
-    
     int port = atoi(argv[1]);
-    
-    int new_socket = init_server(port);
-
-    cout<<"new_socket: "<< new_socket <<endl;
-    
-    if(new_socket < 0){
-        perror("Error initializing server");
-        exit(EXIT_FAILURE);
+    server_fd = init_server(port);
+    if (server_fd < 0) {
+        cerr << "Error initializing server" << endl;
+        return EXIT_FAILURE;
     }
 
-    cout<<"Server is running on port: "<< argv[1] << endl;
+    cout << "Server is running on port: " << port << endl;
 
-    vector<int> active_clients;
+    // Start a thread to listen for shutdown command
+    thread shutdownThread(shutdown_listener);
 
-    while (true){
-        int client_socket = accept_clients(new_socket, active_clients);
+    while (server_running) {
+        int client_socket = accept_clients(server_fd);
         if (client_socket > 0) {
-            active_clients.push_back(client_socket);
-            thread clientThread(handle_client, client_socket);  // Create a new thread for the client
-            clientThread.detach();  // Allow independent execution
+            thread clientThread(handle_client, client_socket);
+            clientThread.detach();
         }
     }
 
+    // Wait for shutdown thread to finish
+    shutdownThread.join();
+
+    cleanup();
     return 0;
 }
 
-int init_server(int port){
-    
-    cout<<"Initializing server"<<endl;
-    
-    //Initialize the server options
+// **THREAD FUNCTION: LISTEN FOR SHUTDOWN COMMAND**
+void shutdown_listener() {
+    string command;
+    while (server_running) {
+        cout << "Type 'shutdown' to stop the server: ";
+        getline(cin, command);
+        if (command == "shutdown") {
+            cout << "\nShutting down server..." << endl;
+            server_running = false;
+            close(server_fd);
+            break;
+        }
+    }
+}
+
+// **INITIALIZES SERVER SOCKET**
+int init_server(int port) {
     int opt = 1;
     struct sockaddr_in address;
-    int addrlen = sizeof(address);
-
-    cout<<"Creating socket"<<endl;
-
-    //Creates the socket and returns an error if socket creation fails
-    if((server_fd = socket(AF_INET, SOCK_STREAM, 0)) == 0){
-        perror("socket failed");
-        exit(EXIT_FAILURE);
+    
+    cout << "Initializing server..." << endl;
+    int server_fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (server_fd == -1) {
+        perror("Socket creation failed");
+        return -1;
     }
 
-    cout<<"Setting socket options"<<endl;
-
-    //Sets the socket options and returns an error 
-    //if the options are not set
-    if(setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR | SO_REUSEPORT, &opt, sizeof(opt))){
-        perror("setsockopt");
-        exit(EXIT_FAILURE);
+    if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
+        perror("setsockopt failed");
+        return -1;
     }
 
-    cout<<"Setting address family, accepted connections, and port"<<endl;
-
-    //Sets the address family, accepted connections and port
     address.sin_family = AF_INET;
     address.sin_addr.s_addr = INADDR_ANY;
-    address.sin_port = htons(PORT);
+    address.sin_port = htons(port);
 
-    cout<<"Binding socket to address"<<endl;
-
-    //Binds the socket to the address and returns an error if
-    //if the bind fails
-    if(bind(server_fd, (struct sockaddr *)&address, sizeof(address)) < 0){
-        perror("bind failed");
-        exit(EXIT_FAILURE);
+    if (bind(server_fd, (struct sockaddr *)&address, sizeof(address)) < 0) {
+        perror("Bind failed");
+        return -1;
     }
 
-    cout<<"Listening for connections"<<endl;
-
-    //Listens for connections and returns an error if the listen fails
-    if(listen(server_fd, MAXCLIENTS) < 0){
-        perror("listen failure");
-        exit(EXIT_FAILURE);
+    if (listen(server_fd, MAXCLIENTS) < 0) {
+        perror("Listen failed");
+        return -1;
     }
 
-    //Accepts the connection and returns an error if the accept fails
-    if((new_socket = accept(server_fd, (struct sockaddr *)&address, (socklen_t*)&addrlen)) < 0){
-        perror("accept failure");
-        exit(EXIT_FAILURE);
-    }
-
-    //Returns the new socket
-    return new_socket;
+    cout << "Server initialized and listening on port " << port << endl;
+    return server_fd;
 }
 
-void handler(int sig){
-    (void) sig;
-    exit(EXIT_SUCCESS);
+// **ACCEPTS CLIENT CONNECTIONS**
+int accept_clients(int server_fd) {
+    struct sockaddr_in client_addr;
+    socklen_t addr_len = sizeof(client_addr);
+    int client_socket;
+
+    cout << "Waiting for client connections..." << endl;
+    client_socket = accept(server_fd, (struct sockaddr *)&client_addr, &addr_len);
+
+    if (!server_running) {
+        return -1; // Stop accepting if server is shutting down
+    }
+
+    if (client_socket < 0) {
+        perror("Accept failed");
+        return -1;
+    }
+
+    cout << "Client connected: " << inet_ntoa(client_addr.sin_addr) << endl;
+    return client_socket;
 }
 
-void cleanup(void){
-    shutdown(new_socket, SHUT_RDWR);
-    close(new_socket);
+// **HANDLES CLIENT COMMUNICATION**
+void handle_client(int client_socket) {
+    unsigned char key[32], iv[16];  // AES-256 requires a 256-bit key (32 bytes) and a 128-bit IV (16 bytes)
+    RAND_bytes(key, sizeof(key));  
+    RAND_bytes(iv, sizeof(iv));
+
+    char buffer[BUFFER_SIZE] = {0};
+    int bytes_received = recv(client_socket, buffer, BUFFER_SIZE, 0);
+    if (bytes_received <= 0) {
+        cerr << "Client disconnected or error in receiving" << endl;
+        close(client_socket);
+        return;
+    }
+
+    vector<unsigned char> encrypted_data(buffer, buffer + bytes_received);
+    string decrypted_message = decrypt_message(encrypted_data, key, iv);
+    cout << "Received (Decrypted): " << decrypted_message << endl;
+
+    string response = "Message received securely!";
+    vector<unsigned char> encrypted_response = encrypt_message(response, key, iv);
+    send(client_socket, encrypted_response.data(), encrypted_response.size(), 0);
+
+    close(client_socket);
+}
+
+// **CLEANUP FUNCTION**
+void cleanup() {
+    close(server_fd);
+    cout << "Server shutdown complete." << endl;
+}
+
+// **AES ENCRYPTION**
+vector<unsigned char> encrypt_message(const string &message, const unsigned char *key, const unsigned char *iv) {
+    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
+    vector<unsigned char> encrypted_data(message.size() + AES_BLOCK_SIZE);
+    int len = 0, ciphertext_len = 0;
+
+    EVP_EncryptInit_ex(ctx, EVP_aes_256_cbc(), NULL, key, iv);
+    EVP_EncryptUpdate(ctx, encrypted_data.data(), &len, (unsigned char *)message.c_str(), message.size());
+    ciphertext_len += len;
+    EVP_EncryptFinal_ex(ctx, encrypted_data.data() + len, &len);
+    ciphertext_len += len;
+    
+    encrypted_data.resize(ciphertext_len);
+    EVP_CIPHER_CTX_free(ctx);
+    
+    return encrypted_data;
+}
+
+// **AES DECRYPTION**
+string decrypt_message(const vector<unsigned char> &encrypted_data, const unsigned char *key, const unsigned char *iv) {
+    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
+    vector<unsigned char> decrypted_data(encrypted_data.size());
+    int len = 0, plaintext_len = 0;
+
+    EVP_DecryptInit_ex(ctx, EVP_aes_256_cbc(), NULL, key, iv);
+    EVP_DecryptUpdate(ctx, decrypted_data.data(), &len, encrypted_data.data(), encrypted_data.size());
+    plaintext_len += len;
+    EVP_DecryptFinal_ex(ctx, decrypted_data.data() + len, &len);
+    plaintext_len += len;
+
+    decrypted_data.resize(plaintext_len);
+    EVP_CIPHER_CTX_free(ctx);
+
+    return string(decrypted_data.begin(), decrypted_data.end());
 }
