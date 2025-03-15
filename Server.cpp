@@ -88,11 +88,16 @@ void shutdown_listener() {
         if (command == "shutdown") {
             cout << "\nShutting down server..." << endl;
             server_running = false;
+
+            // Unblock accept() if it's currently waiting for connections
+            shutdown(server_fd, SHUT_RDWR);
             close(server_fd);
+            
             break;
         }
     }
 }
+
 
 // **INITIALIZES SERVER SOCKET**
 int init_server(int port) {
