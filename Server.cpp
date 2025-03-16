@@ -138,16 +138,18 @@ int init_server(int port) {
 int accept_clients(int server_fd) {
     struct sockaddr_in client_addr;
     socklen_t addr_len = sizeof(client_addr);
-    int client_socket;
-
-    cout << "Waiting for client connections..." << endl;
-    client_socket = accept(server_fd, (struct sockaddr *)&client_addr, &addr_len);
 
     if (!server_running) {
         return -1; // Stop accepting if server is shutting down
     }
 
+    int client_socket = accept(server_fd, (struct sockaddr *)&client_addr, &addr_len);
+
     if (client_socket < 0) {
+        if (!server_running) {
+            cout << "Server is shutting down. Stopping client acceptance." << endl;
+            return -1;
+        }
         perror("Accept failed");
         return -1;
     }
@@ -158,33 +160,33 @@ int accept_clients(int server_fd) {
 
 // **HANDLES CLIENT COMMUNICATION**
 void handle_client(int client_socket) {
-    unsigned char key[32], iv[16];  // AES-256 requires a 256-bit key (32 bytes) and a 128-bit IV (16 bytes)
-    RAND_bytes(key, sizeof(key));  
-    RAND_bytes(iv, sizeof(iv));
+    unsigned char key[32], iv[16];
 
-    char buffer[BUFFER_SIZE] = {0};
-    int bytes_received = recv(client_socket, buffer, BUFFER_SIZE, 0);
-    if (bytes_received <= 0) {
-        cerr << "Client disconnected or error in receiving" << endl;
-        close(client_socket);
-        return;
+    // Receive AES key and IV from the client
+    recv(client_socket, key, sizeof(key), 0);
+    recv(client_socket, iv, sizeof(iv), 0);
+
+    cout << "Client connected. Ready to receive messages..." << endl;
+
+    while (true) {  // Keep connection open for multiple messages
+        char buffer[BUFFER_SIZE] = {0};
+        int bytes_received = recv(client_socket, buffer, BUFFER_SIZE, 0);
+
+        if (bytes_received <= 0) {
+            cout << "Client disconnected." << endl;
+            break;  // Exit loop if client disconnects
+        }
+
+        vector<unsigned char> encrypted_data(buffer, buffer + bytes_received);
+        string decrypted_message = decrypt_message(encrypted_data, key, iv);
+        cout << "Received (Decrypted): " << decrypted_message << endl;
+
+        string response = "Message received securely!";
+        vector<unsigned char> encrypted_response = encrypt_message(response, key, iv);
+        send(client_socket, encrypted_response.data(), encrypted_response.size(), 0);
     }
 
-    vector<unsigned char> encrypted_data(buffer, buffer + bytes_received);
-    string decrypted_message = decrypt_message(encrypted_data, key, iv);
-    cout << "Received (Decrypted): " << decrypted_message << endl;
-
-    string response = "Message received securely!";
-    vector<unsigned char> encrypted_response = encrypt_message(response, key, iv);
-    send(client_socket, encrypted_response.data(), encrypted_response.size(), 0);
-
-    close(client_socket);
-}
-
-// **CLEANUP FUNCTION**
-void cleanup() {
-    close(server_fd);
-    cout << "Server shutdown complete." << endl;
+    close(client_socket); // Close the socket only after client disconnects
 }
 
 // **AES ENCRYPTION**
@@ -221,4 +223,16 @@ string decrypt_message(const vector<unsigned char> &encrypted_data, const unsign
     EVP_CIPHER_CTX_free(ctx);
 
     return string(decrypted_data.begin(), decrypted_data.end());
+}
+
+void cleanup() {
+    cout << "Cleaning up server resources..." << endl;
+
+    // Close the main server socket
+    if (server_fd > 0) {
+        shutdown(server_fd, SHUT_RDWR);
+        close(server_fd);
+    }
+
+    cout << "Server shutdown complete." << endl;
 }

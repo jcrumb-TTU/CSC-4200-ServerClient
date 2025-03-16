@@ -50,8 +50,12 @@ int main(int argc, char *argv[]) {
     }
 
     unsigned char key[32], iv[16];  
-    RAND_bytes(key, sizeof(key));  
-    RAND_bytes(iv, sizeof(iv));
+    RAND_bytes(key, sizeof(key));  // Generate AES key ONCE
+    RAND_bytes(iv, sizeof(iv));    // Generate IV ONCE
+
+    // Send key and IV to the server FIRST
+    send(client_socket, key, sizeof(key), 0);
+    send(client_socket, iv, sizeof(iv), 0);
 
     string message;
     while (true) {
