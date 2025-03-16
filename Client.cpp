@@ -1,6 +1,6 @@
 /* Filename: Cliet.cpp
 *    Author: Jacob Crumb
-*  Due Date: 03/14/25
+*  Due Date: 03/16/25
 *Description: This file contains the client program for the Client/Server Project
 */
 #include <iostream>
@@ -31,7 +31,9 @@ using namespace std;
 
 // Function prototypes
 int connect_to_server(const char *server_ip, int port);
+
 vector<unsigned char> encrypt_message(const string &message, const unsigned char *key, const unsigned char *iv);
+
 string decrypt_message(const vector<unsigned char> &encrypted_data, const unsigned char *key, const unsigned char *iv);
 
 int main(int argc, char *argv[]) {
@@ -88,7 +90,14 @@ int main(int argc, char *argv[]) {
     return 0;
 }
 
-// **CONNECT TO SERVER**
+/* int connect_to_server: Establishes a connection to the server
+*      Parameters:
+*                  server_ip: The IP address of the server to connect to
+*                  port: The port number on which the server is listening
+*        Returns: Client socket descriptor if successful, -1 on failure
+*  Pre-condition: The server must be running and listening on the specified IP and port.
+* Post-condition: A connection is established with the server, allowing data transmission.
+*/
 int connect_to_server(const char *server_ip, int port) {
     struct sockaddr_in server_addr;
     int client_socket = socket(AF_INET, SOCK_STREAM, 0);
@@ -110,7 +119,15 @@ int connect_to_server(const char *server_ip, int port) {
     return client_socket;
 }
 
-// **ENCRYPT MESSAGE (AES)**
+/* vector<unsigned char> encrypt_message: Encrypts a given message using AES-256-CBC
+*      Parameters:
+*                  message: The plaintext message to be encrypted
+*                  key: A 256-bit AES key for encryption
+*                  iv: A 128-bit AES IV for encryption
+*        Returns: Encrypted message as a vector of unsigned characters
+*  Pre-condition: The key and IV must be securely shared and match on both client and server.
+* Post-condition: The returned data is an encrypted representation of the original message.
+*/
 vector<unsigned char> encrypt_message(const string &message, const unsigned char *key, const unsigned char *iv) {
     EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
     vector<unsigned char> encrypted_data(message.size() + AES_BLOCK_SIZE);
@@ -128,7 +145,15 @@ vector<unsigned char> encrypt_message(const string &message, const unsigned char
     return encrypted_data;
 }
 
-// **DECRYPT MESSAGE (AES)**
+/* string decrypt_message: Decrypts an AES-256-CBC encrypted message
+*      Parameters:
+*                  encrypted_data: The received encrypted message as a vector of unsigned characters
+*                  key: A 256-bit AES key used for decryption
+*                  iv: A 128-bit AES IV used for decryption
+*        Returns: The decrypted plaintext message
+*  Pre-condition: The same key and IV used for encryption must be used for decryption.
+* Post-condition: The returned string is the original plaintext message.
+*/
 string decrypt_message(const vector<unsigned char> &encrypted_data, const unsigned char *key, const unsigned char *iv) {
     EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
     vector<unsigned char> decrypted_data(encrypted_data.size());

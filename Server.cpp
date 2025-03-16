@@ -1,6 +1,6 @@
 /*Filename: Server.cpp
 *   Author: Jacob Crumb
-* Due Date: 03/14/2025
+* Due Date: 03/16/2025
 *This program is the server side file for the Client/Server program
 */
 #include <iostream>
@@ -36,14 +36,20 @@ mutex client_mutex;
 
 // Function prototypes
 void shutdown_listener();
+
 void cleanup();
+
 int init_server(int port);
+
 int accept_clients(int server_fd);
+
 void handle_client(int client_socket);
+
 vector<unsigned char> encrypt_message(const string &message, const unsigned char *key, const unsigned char *iv);
+
 string decrypt_message(const vector<unsigned char> &encrypted_data, const unsigned char *key, const unsigned char *iv);
 
-// **MAIN FUNCTION**
+
 int main(int argc, char *argv[]) {
     cout << "Starting server..." << endl;
 
@@ -79,7 +85,13 @@ int main(int argc, char *argv[]) {
     return 0;
 }
 
-// **THREAD FUNCTION: LISTEN FOR SHUTDOWN COMMAND**
+/* void shutdown_listener: Monitors for the "shutdown" command to stop the server
+*      Parameters:
+*                  None
+*         Returns: None
+*  Pre-condition: The server must be running.
+* Post-condition: If "shutdown" is entered, the server stops accepting new connections and shuts down.
+*/
 void shutdown_listener() {
     string command;
     while (server_running) {
@@ -99,7 +111,13 @@ void shutdown_listener() {
 }
 
 
-// **INITIALIZES SERVER SOCKET**
+/* int init_server: Initializes the server to listen on a port
+*      Parameters:
+*                  port: A port number to bind the server
+*         Returns: Server file descriptor if successful, -1 on failure
+*  Pre-condition: The provided port is a valid and available port number.
+* Post-condition: The server socket is created, bound to the port, and listening for connections.
+*/
 int init_server(int port) {
     int opt = 1;
     struct sockaddr_in address;
@@ -134,7 +152,13 @@ int init_server(int port) {
     return server_fd;
 }
 
-// **ACCEPTS CLIENT CONNECTIONS**
+/* int accept_clients: Accepts a new client connection
+*      Parameters:
+*                  server_fd: Server file descriptor that is listening for connections
+*         Returns: Client socket descriptor if successful, -1 on failure
+*  Pre-condition: Server must be initialized and actively listening on a port.
+* Post-condition: A new client connection is accepted and returned.
+*/
 int accept_clients(int server_fd) {
     struct sockaddr_in client_addr;
     socklen_t addr_len = sizeof(client_addr);
@@ -158,7 +182,13 @@ int accept_clients(int server_fd) {
     return client_socket;
 }
 
-// **HANDLES CLIENT COMMUNICATION**
+/* void handle_client: Handles communication with a connected client
+*      Parameters:
+*                  client_socket: The socket descriptor for the connected client
+*        Returns: None
+* Post-condition: The client’s messages are processed, and responses are sent until the client disconnects.
+*  Pre-condition: The client must be successfully connected to the server.
+*/
 void handle_client(int client_socket) {
     unsigned char key[32], iv[16];
 
@@ -189,7 +219,15 @@ void handle_client(int client_socket) {
     close(client_socket); // Close the socket only after client disconnects
 }
 
-// **AES ENCRYPTION**
+/* vector<unsigned char> encrypt_message: Encrypts a given message using AES-256-CBC
+*      Parameters:
+*                  message: The plaintext message to be encrypted
+*                  key: A 256-bit AES key for encryption
+*                  iv: A 128-bit AES IV for encryption
+*        Returns: Encrypted message as a vector of unsigned characters
+*  Pre-condition: The key and IV must be securely shared and match on both client and server.
+* Post-condition: The returned data is an encrypted representation of the original message.
+*/
 vector<unsigned char> encrypt_message(const string &message, const unsigned char *key, const unsigned char *iv) {
     EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
     vector<unsigned char> encrypted_data(message.size() + AES_BLOCK_SIZE);
@@ -207,7 +245,15 @@ vector<unsigned char> encrypt_message(const string &message, const unsigned char
     return encrypted_data;
 }
 
-// **AES DECRYPTION**
+/* string decrypt_message: Decrypts an AES-256-CBC encrypted message
+*      Parameters:
+*                  encrypted_data: The received encrypted message as a vector of unsigned characters
+*                  key: A 256-bit AES key used for decryption
+*                  iv: A 128-bit AES IV used for decryption
+*        Returns: The decrypted plaintext message
+*  Pre-condition: The same key and IV used for encryption must be used for decryption.
+* Post-condition: The returned string is the original plaintext message.
+*/
 string decrypt_message(const vector<unsigned char> &encrypted_data, const unsigned char *key, const unsigned char *iv) {
     EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
     vector<unsigned char> decrypted_data(encrypted_data.size());
@@ -225,6 +271,13 @@ string decrypt_message(const vector<unsigned char> &encrypted_data, const unsign
     return string(decrypted_data.begin(), decrypted_data.end());
 }
 
+/* void cleanup: Closes the server socket and cleans up resources
+*      Parameters:
+*                  None
+*         Returns: None
+*  Pre-condition: The server must have been initialized.
+* Post-condition: The server socket is closed, and resources are released.
+*/
 void cleanup() {
     cout << "Cleaning up server resources..." << endl;
 
